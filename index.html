@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Taipei101Shen | 快樂鯉魚秋老虎</title>
+
+  <!-- 繁體中文字體 Noto Sans TC ＋ 天燈毛筆書法字體（霞鶩文楷／毛筆楷書） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700;900&family=Yuji+Syuku&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 Free 全面圖示庫 -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  />
+
+  <!-- 自訂樣式 -->
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- Three.js ESM Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D 場景容器 -->
+  <div id="canvas-container" aria-label="Taipei101Shen 3D 互動臺北101畫布"></div>
+
+  <!-- 載入畫面 -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loading-card">
+      <i class="fa-solid fa-city fa-bounce loading-icon"></i>
+      <p class="loading-text">正在點亮 Taipei101Shen...</p>
+    </div>
+  </div>
+
+  <!-- 頂部標題與快捷操作列 -->
+  <header class="top-bar">
+    <div class="brand-badge">
+      <i class="fa-solid fa-building brand-icon"></i>
+      <div class="brand-text">
+        <h1>Taipei101Shen</h1>
+        <span class="subtitle">點擊塔身掛裝飾・施放文字許願天燈・點彩色字放跨年煙火</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-music" class="icon-pill" title="開啟或關閉跨年八音盒音樂" aria-pressed="false">
+        <i class="fa-solid fa-music"></i>
+        <span class="btn-label">八音盒</span>
+      </button>
+      <button id="btn-sound" class="icon-pill active" title="開啟或關閉互動音效" aria-pressed="true">
+        <i class="fa-solid fa-volume-high"></i>
+        <span class="btn-label">音效</span>
+      </button>
+      <button id="btn-firework" class="icon-pill accent-firework" title="施放臺北101 3D 跨年煙火秀">
+        <i class="fa-solid fa-burst"></i>
+        <span class="btn-label">101煙火</span>
+      </button>
+      <button id="btn-wish" class="icon-pill accent-wish" title="寫下願望並施放 3D 文字許願天燈">
+        <i class="fa-solid fa-fire-flame-curved"></i>
+        <span class="btn-label">放天燈許願</span>
+      </button>
+      <button id="btn-studio" class="icon-pill accent-studio" title="開啟拍照與錄影取景預覽">
+        <i class="fa-solid fa-video"></i>
+        <span class="btn-label">拍照錄影</span>
+      </button>
+      <button id="btn-clean-mode" class="icon-pill" title="切換為純淨夜景背景模式（按 Esc 退出）">
+        <i class="fa-solid fa-expand"></i>
+        <span class="btn-label">潔淨模式</span>
+      </button>
+      <button id="btn-toggle-panel" class="icon-pill active" title="收合或展開右側點燈工坊面板" aria-expanded="true">
+        <i class="fa-solid fa-sliders"></i>
+        <span class="btn-label">點燈工坊</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 潔淨夜景背景模式專用：極低調退出與全螢幕懸浮按鈕 -->
+  <div id="clean-mode-exit" class="clean-mode-exit hidden">
+    <button id="btn-toggle-fullscreen" class="clean-exit-btn" title="切換瀏覽器全螢幕">
+      <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+      <span>全螢幕</span>
+    </button>
+    <button id="btn-exit-clean-mode" class="clean-exit-btn" title="退出潔淨夜景模式 (Esc)">
+      <i class="fa-solid fa-compress"></i>
+      <span>退出潔淨模式</span>
+    </button>
+  </div>
+
+  <!-- 即時互動提示條 -->
+  <div id="toast-message" class="toast-message" role="status" aria-live="polite">
+    <i class="fa-solid fa-wand-magic-sparkles"></i>
+    <span id="toast-text">歡迎來到 Taipei101Shen！</span>
+  </div>
+
+  <!-- 市區禁放天燈虛擬展示警語（低調常駐於頂部下方） -->
+  <div class="safety-notice" role="note" aria-label="市區禁止施放天燈警語">
+    <i class="fa-solid fa-triangle-exclamation"></i>
+    <span>提醒：臺北市市區禁止施放天燈，本頁面天燈僅為 3D 虛擬展示效果</span>
+  </div>
+
+  <!-- 攝影棚取景預覽覆蓋層（拍照／錄影可選尺寸、即時預覽範圍與浮水印） -->
+  <div id="capture-overlay" class="capture-overlay hidden" aria-label="拍照與錄影取景預覽">
+    <!-- 取景框（透過超大 box-shadow 呈現外部暗角，內部完全透明且不阻擋 3D 旋轉互動） -->
+    <div id="capture-frame" class="capture-frame">
+      <div class="frame-corner tl"></div>
+      <div class="frame-corner tr"></div>
+      <div class="frame-corner bl"></div>
+      <div class="frame-corner br"></div>
+
+      <div id="capture-size-badge" class="capture-size-badge" title="按住此處可自由拖曳移動取景框">
+        <i class="fa-solid fa-up-down-left-right"></i>
+        <span id="capture-size-label">1:1 (1080×1080)</span>
+      </div>
+
+      <div id="recording-indicator" class="recording-indicator hidden">
+        <i class="fa-solid fa-circle fa-beat-fade"></i>
+        <span id="recording-timer">00:00</span>
+      </div>
+
+      <!-- 取景框內浮水印即時預覽 -->
+      <div id="capture-watermark-preview" class="capture-watermark-preview">
+        <div id="wm-preview-fb" class="wm-preview-fb">
+          <i class="fa-brands fa-facebook"></i>
+          <span>快樂鯉魚秋老虎</span>
+        </div>
+        <div id="wm-preview-copy" class="wm-preview-copy">
+          Copyright &copy; Liyuchiutiger Gongminshen
+        </div>
+      </div>
+    </div>
+
+    <!-- 攝影棚設定控制列 -->
+    <div class="capture-toolbar">
+      <div class="capture-toolbar-row">
+        <div class="capture-group">
+          <label for="capture-size-select"><i class="fa-solid fa-expand"></i> 尺寸</label>
+          <select id="capture-size-select" class="capture-select">
+            <option value="square">1:1 正方形 (1080×1080)</option>
+            <option value="portrait">9:16 限動短影音 (1080×1920)</option>
+            <option value="landscape">16:9 寬螢幕 (1920×1080)</option>
+            <option value="ig45">4:5 貼文直圖 (1080×1350)</option>
+            <option value="full">目前視窗全畫面</option>
+          </select>
+        </div>
+
+        <div class="capture-group capture-checks">
+          <label class="check-pill">
+            <input type="checkbox" id="chk-wm-fb" checked />
+            <i class="fa-brands fa-facebook"></i>
+            <span>快樂鯉魚秋老虎</span>
+          </label>
+          <label class="check-pill">
+            <input type="checkbox" id="chk-wm-copy" checked />
+            <i class="fa-solid fa-copyright"></i>
+            <span>Copyright &copy; Liyuchiutiger Gongminshen</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="capture-toolbar-actions">
+        <button id="btn-cam-zoom-out" class="capture-action-btn cam-btn" title="鏡頭拉遠（拍進更多煙火與101塔身）">
+          <i class="fa-solid fa-magnifying-glass-minus"></i> 拉遠
+        </button>
+        <button id="btn-cam-zoom-in" class="capture-action-btn cam-btn" title="鏡頭拉近">
+          <i class="fa-solid fa-magnifying-glass-plus"></i> 拉近
+        </button>
+        <button id="btn-frame-center" class="capture-action-btn cam-btn" title="取景框與鏡頭置中歸位">
+          <i class="fa-solid fa-crosshairs"></i> 置中
+        </button>
+        <button id="btn-take-photo" class="capture-action-btn photo-btn">
+          <i class="fa-solid fa-camera"></i> 拍照下載
+        </button>
+        <button id="btn-toggle-record" class="capture-action-btn record-btn">
+          <i class="fa-solid fa-record-vinyl"></i> 開始錄影
+        </button>
+        <button id="btn-close-studio" class="capture-action-btn close-btn">
+          <i class="fa-solid fa-xmark"></i> 退出預覽
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右側（手機為底部抽屜）互動控制面板 -->
+  <aside id="control-panel" class="control-panel" aria-label="臺北101互動控制面板">
+    <div class="panel-header">
+      <h2><i class="fa-solid fa-wand-magic-sparkles"></i> Taipei101 點燈工坊</h2>
+      <button id="btn-close-panel" class="panel-close-btn" title="收合點燈工坊面板">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="panel-body">
+      <!-- 區塊 0：臺北101 四面外牆 T-Pad 像素字點燈（四面皆可獨立設定不同文字與燈色） -->
+      <section class="control-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-table-cells"></i> 101 四面外牆像素字 (T-Pad)</span>
+        </div>
+        <div class="tpad-face-tabs" role="tablist" aria-label="選擇要編輯的101外牆面">
+          <button type="button" class="tpad-face-tab active" data-tpad-face="0">正面</button>
+          <button type="button" class="tpad-face-tab" data-tpad-face="1">右面</button>
+          <button type="button" class="tpad-face-tab" data-tpad-face="2">背面</button>
+          <button type="button" class="tpad-face-tab" data-tpad-face="3">左面</button>
+        </div>
+        <textarea
+          id="tpad-text-input"
+          class="tpad-textarea"
+          rows="2"
+          maxlength="36"
+          placeholder="輸入想點亮在此面外牆的文字（換行可分列直書）..."
+          aria-label="輸入臺北101外牆像素文字"
+        >成為快樂神
+不再只是夢想</textarea>
+        <div class="tpad-controls-row">
+          <button type="button" id="btn-tpad-apply" class="sub-btn active" title="立即點亮目前外牆像素字">
+            <i class="fa-solid fa-lightbulb"></i> 點亮
+          </button>
+          <button type="button" id="btn-tpad-orient" class="sub-btn" title="切換直書或橫書排版">
+            <i class="fa-solid fa-arrows-up-down"></i> 直書
+          </button>
+          <button type="button" id="btn-tpad-clear" class="sub-btn danger" title="關閉目前這面外牆像素字">
+            <i class="fa-solid fa-power-off"></i> 熄燈
+          </button>
+        </div>
+        <div class="tpad-color-row" role="radiogroup" aria-label="選擇像素字顏色">
+          <button type="button" class="tpad-color-dot active" data-tpad-color="white" style="--dot-c:#f4fbff" title="經典純白"></button>
+          <button type="button" class="tpad-color-dot" data-tpad-color="gold" style="--dot-c:#ffd166" title="暖金"></button>
+          <button type="button" class="tpad-color-dot" data-tpad-color="cyan" style="--dot-c:#00f5d4" title="翡翠青"></button>
+          <button type="button" class="tpad-color-dot" data-tpad-color="pink" style="--dot-c:#ff6b9d" title="霓虹粉"></button>
+          <button type="button" class="tpad-color-dot" data-tpad-color="rainbow" style="--dot-c:linear-gradient(135deg,#ff4d6d,#ffd166,#00f5d4,#9b5de5)" title="七彩霓虹"></button>
+          <button type="button" id="btn-tpad-apply-all" class="tpad-sync-btn" title="將目前這面的文字與顏色同步套用到全部四面">同步四面</button>
+        </div>
+        <div class="tpad-presets">
+          <button type="button" class="tpad-preset-chip" data-tpad-preset="成為快樂神&#10;不再只是夢想">成為快樂神 不再只是夢想</button>
+          <button type="button" class="tpad-preset-chip" data-tpad-preset="新年快樂&#10;萬事如意">新年快樂 萬事如意</button>
+          <button type="button" class="tpad-preset-chip" data-tpad-preset="TAIPEI&#10;101">TAIPEI 101</button>
+          <button type="button" class="tpad-preset-chip" data-tpad-preset="臺灣加油&#10;平安順心">臺灣加油 平安順心</button>
+        </div>
+      </section>
+
+      <!-- 區塊 1：點按彩色文字噴發 3D 文字煙火（可儲存新按鈕＋自動輪播所選文字） -->
+      <section class="control-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-burst"></i> 彩色文字煙火（可存按鈕＋輪播）</span>
+        </div>
+        <div id="color-text-fireworks" class="color-text-fireworks" role="group" aria-label="彩色文字煙火觸發區"></div>
+        <form id="custom-fw-form" class="custom-fw-form">
+          <input
+            type="text"
+            id="custom-fw-input"
+            maxlength="12"
+            placeholder="輸入文字放煙火或存成按鈕..."
+            aria-label="輸入自訂文字施放煙火"
+          />
+          <button type="button" id="btn-save-fw-text" class="custom-fw-submit save-btn" title="將文字儲存成新的彩色煙火按鈕">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          <button type="submit" class="custom-fw-submit" title="立即施放此文字煙火">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </form>
+        <div class="fw-auto-row">
+          <button id="btn-auto-fw" class="sub-btn" title="自動定時輪播已勾選的彩色文字煙火">
+            <i class="fa-solid fa-play"></i> 自動輪播所選
+          </button>
+          <button id="btn-select-all-fw" class="sub-btn" title="全選或取消全選輪播文字">
+            <i class="fa-solid fa-check-double"></i> 全選
+          </button>
+        </div>
+      </section>
+
+      <!-- 區塊 2：互動裝飾模式 -->
+      <section class="control-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-gifts"></i> 親手裝飾（點擊塔身放置）</span>
+          <span id="ornament-count" class="badge-count">0 個</span>
+        </div>
+
+        <div class="ornament-grid" role="radiogroup" aria-label="選擇裝飾種類">
+          <button class="ornament-btn" data-ornament="bauble" title="發光霓虹燈球">
+            <i class="fa-solid fa-circle"></i>
+            <span>霓虹球</span>
+          </button>
+          <button class="ornament-btn" data-ornament="star" title="發光許願星">
+            <i class="fa-solid fa-star"></i>
+            <span>許願星</span>
+          </button>
+          <button class="ornament-btn" data-ornament="candy" title="喜慶發光紅燈籠">
+            <i class="fa-solid fa-lightbulb"></i>
+            <span>紅燈籠</span>
+          </button>
+          <button class="ornament-btn" data-ornament="bell" title="發光立體愛心">
+            <i class="fa-solid fa-heart"></i>
+            <span>立體愛心</span>
+          </button>
+          <button class="ornament-btn" data-ornament="gift" title="101 招財古銅錢">
+            <i class="fa-solid fa-coins"></i>
+            <span>古銅錢</span>
+          </button>
+          <button class="ornament-btn remove-mode-btn" data-ornament="remove" title="點擊塔上裝飾、阻尼寶寶或許願天燈即可指定移除">
+            <i class="fa-solid fa-eraser"></i>
+            <span>指定移除</span>
+          </button>
+          <button class="ornament-btn full-span active" data-ornament="view" title="純欣賞旋轉模式（避免誤觸掛上裝飾）">
+            <i class="fa-solid fa-hand"></i>
+            <span>純瀏覽模式</span>
+          </button>
+        </div>
+
+        <div class="action-row">
+          <button id="btn-auto-decorate" class="sub-btn">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> 一鍵滿飾
+          </button>
+          <button id="btn-undo-ornament" class="sub-btn">
+            <i class="fa-solid fa-rotate-left"></i> 撤銷
+          </button>
+          <button id="btn-clear-ornaments" class="sub-btn danger">
+            <i class="fa-solid fa-trash-can"></i> 清裝飾
+          </button>
+        </div>
+      </section>
+
+      <!-- 區塊 3：燈光主題與特效 -->
+      <section class="control-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-lightbulb"></i> 101 點燈主題風格</span>
+        </div>
+        <div class="theme-grid">
+          <button class="theme-btn active" data-theme="classic">
+            <i class="fa-solid fa-gem"></i> 翡翠經典
+          </button>
+          <button class="theme-btn" data-theme="neon">
+            <i class="fa-solid fa-bolt"></i> 賽博信義
+          </button>
+          <button class="theme-btn" data-theme="aurora">
+            <i class="fa-solid fa-snowflake"></i> 極光藍調
+          </button>
+          <button class="theme-btn" data-theme="candy">
+            <i class="fa-solid fa-fire"></i> 璀璨跨年
+          </button>
+        </div>
+
+        <div class="section-title sub-title">
+          <span><i class="fa-solid fa-wave-square"></i> 外牆眉燈動態效果</span>
+        </div>
+        <div class="mode-row">
+          <button class="mode-btn active" data-light-mode="twinkle">
+            <i class="fa-solid fa-asterisk"></i> 閃爍
+          </button>
+          <button class="mode-btn" data-light-mode="wave">
+            <i class="fa-solid fa-water"></i> 攀升
+          </button>
+          <button class="mode-btn" data-light-mode="rainbow">
+            <i class="fa-solid fa-rainbow"></i> 七彩
+          </button>
+        </div>
+      </section>
+
+      <!-- 區塊 4：101 跨年音樂盒（5 首名曲切換） -->
+      <section class="control-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-music"></i> 101 慶典音樂盒（5 首名曲）</span>
+        </div>
+        <div class="music-box-controls">
+          <select id="song-select" class="song-select" aria-label="選擇音樂曲目">
+            <option value="0">友誼萬歲 (Auld Lang Syne)</option>
+            <option value="1">歡樂頌 (Ode to Joy)</option>
+            <option value="2">望春風 (臺灣經典名曲)</option>
+            <option value="3">恭喜恭喜 (節慶歡樂)</option>
+            <option value="4">鈴兒響叮噹 (Jingle Bells)</option>
+          </select>
+          <div class="music-btn-row">
+            <button id="btn-prev-song" class="sub-btn" title="上一首曲目">
+              <i class="fa-solid fa-backward-step"></i> 上一首
+            </button>
+            <button id="btn-play-song" class="sub-btn" title="播放或暫停音樂">
+              <i class="fa-solid fa-play"></i> 播放
+            </button>
+            <button id="btn-next-song" class="sub-btn" title="下一首曲目">
+              <i class="fa-solid fa-forward-step"></i> 下一首
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 區塊 5：煙火秀、天燈、阻尼寶寶與視角 -->
+      <section class="control-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-sparkles"></i> 煙火秀、天燈與視角</span>
+        </div>
+        <div class="toggle-grid">
+          <button id="btn-auto-show" class="toggle-btn accent-fw-toggle" title="開啟或停止 101 跨年煙火一直放模式（自動輪番施放繽紛與螺旋煙火）">
+            <i class="fa-solid fa-infinity"></i> 持續煙火
+          </button>
+          <button id="btn-spiral-fw" class="toggle-btn accent-spiral-toggle" title="施放七彩繽紛旋轉往上的 101 螺旋特效煙火">
+            <i class="fa-solid fa-hurricane"></i> 螺旋煙火
+          </button>
+          <button id="btn-santa" class="toggle-btn active" title="開啟或隱藏環繞101飛翔的平溪祈福天燈隊">
+            <i class="fa-solid fa-fire-flame-curved"></i> 祈福天燈
+          </button>
+          <button id="btn-add-snowman" class="toggle-btn" title="在101廣場新增一隻可愛 3D 風阻尼球寶寶">
+            <i class="fa-solid fa-face-smile-beam"></i> 阻尼寶寶
+          </button>
+          <button id="btn-snow" class="toggle-btn active" title="切換臺北夜空繁星亮度（璀璨／微光／關閉）">
+            <i class="fa-solid fa-star"></i> 星空：璀璨
+          </button>
+          <button id="btn-rotate" class="toggle-btn active">
+            <i class="fa-solid fa-arrows-rotate"></i> 自動旋轉
+          </button>
+          <button id="btn-star-magic" class="toggle-btn">
+            <i class="fa-solid fa-burst"></i> 塔身大秀
+          </button>
+          <button id="btn-reset-cam" class="toggle-btn">
+            <i class="fa-solid fa-crosshairs"></i> 重設視角
+          </button>
+        </div>
+      </section>
+
+      <!-- 區塊 6：匯入匯出設定 JSON 與一鍵清除 -->
+      <section class="control-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-floppy-disk"></i> 設定檔管理（含許願與裝飾）</span>
+        </div>
+        <div class="config-io-row">
+          <button id="btn-export-json" class="sub-btn" title="匯出所有設定、裝飾與許願為 JSON 檔">
+            <i class="fa-solid fa-file-export"></i> 匯出 JSON
+          </button>
+          <button id="btn-import-json" class="sub-btn" title="匯入先前儲存的 JSON 設定檔">
+            <i class="fa-solid fa-file-import"></i> 匯入 JSON
+          </button>
+          <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+        </div>
+        <button id="btn-reset-all" class="reset-all-btn">
+          <i class="fa-solid fa-broom"></i> 一鍵清除所有設定
+        </button>
+      </section>
+    </div>
+  </aside>
+
+  <!-- 101 祝福 / 禮物驚喜 / 願望牌檢視彈出卡片 -->
+  <div id="blessing-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="blessing-title">
+    <div class="modal-card blessing-card">
+      <button id="btn-close-blessing" class="modal-close" aria-label="關閉祝福卡">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div class="modal-icon-wrap">
+        <i id="blessing-icon" class="fa-solid fa-gift"></i>
+      </div>
+      <h3 id="blessing-title">臺北101 驚喜祝福</h3>
+      <p id="blessing-content">願你的每一天都像臺北101的燈火一樣節節高升、閃耀動人！</p>
+      <p id="blessing-author" class="blessing-author hidden"></p>
+      <div id="blessing-wish-actions" class="blessing-wish-actions hidden">
+        <button id="btn-blessing-export-card" class="sub-btn">
+          <i class="fa-solid fa-image"></i> 匯出許願卡
+        </button>
+        <button id="btn-blessing-edit-wish" class="sub-btn">
+          <i class="fa-solid fa-pen-to-square"></i> 編輯願望
+        </button>
+      </div>
+      <button id="btn-ok-blessing" class="primary-btn">
+        <i class="fa-solid fa-heart"></i> 收下祝福
+      </button>
+    </div>
+  </div>
+
+  <!-- 許願彈窗（施放 3D 文字許願天燈環繞臺北101） -->
+  <div id="wish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wish-title">
+    <div class="modal-card wish-card">
+      <button id="btn-close-wish" class="modal-close" aria-label="關閉許願視窗">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div class="modal-icon-wrap wish-icon-wrap">
+        <i class="fa-solid fa-fire-flame-curved"></i>
+      </div>
+      <h3 id="wish-title">把願望寫在天燈上施放</h3>
+      <p class="modal-desc">願望文字會直接印在 3D 發光天燈四面環繞臺北101，可隨時點擊編輯、刪除或匯出卡片！</p>
+      <p class="modal-safety-warning">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        臺北市市區禁止施放天燈，本功能僅為 3D 虛擬展示效果
+      </p>
+      <form id="wish-form">
+        <input
+          type="text"
+          id="wish-input"
+          maxlength="30"
+          placeholder="寫下願望（例如：節節高升、平安順心）"
+          required
+        />
+        <input
+          type="text"
+          id="wish-author-input"
+          maxlength="16"
+          placeholder="署名（選填，例如：快樂鯉魚）"
+        />
+        <div class="wish-style-row" role="radiogroup" aria-label="選擇天燈顏色">
+          <button type="button" class="wish-color-chip active" data-wish-theme="gold">
+            <i class="fa-solid fa-fire-flame-curved"></i> 暖金天燈
+          </button>
+          <button type="button" class="wish-color-chip" data-wish-theme="red">
+            <i class="fa-solid fa-fire-flame-curved"></i> 喜慶紅
+          </button>
+          <button type="button" class="wish-color-chip" data-wish-theme="cyan">
+            <i class="fa-solid fa-fire-flame-curved"></i> 翡翠青
+          </button>
+          <button type="button" class="wish-color-chip" data-wish-theme="pink">
+            <i class="fa-solid fa-fire-flame-curved"></i> 桃花粉
+          </button>
+        </div>
+        <div class="wish-submit-row">
+          <button type="submit" id="btn-wish-submit" class="primary-btn">
+            <i class="fa-solid fa-paper-plane"></i> 施放許願天燈
+          </button>
+          <button type="button" id="btn-wish-cancel-edit" class="sub-btn hidden">
+            <i class="fa-solid fa-xmark"></i> 取消編輯
+          </button>
+        </div>
+      </form>
+      <div id="wish-history" class="wish-history"></div>
+    </div>
+  </div>
+
+  <!-- 願望浮動橫幅 -->
+  <div id="wish-banner" class="wish-banner hidden">
+    <i class="fa-solid fa-star fa-spin"></i>
+    <span id="wish-banner-text"></span>
+  </div>
+
+  <!-- 網頁左下角吉祥物：懸停霓虹彩色發光抖動、可自由拖曳到任何地方 -->
+  <div id="mascot-widget" class="mascot-widget" title="拖曳我到任何地方！點擊我說句101祝福">
+    <div id="mascot-bubble" class="mascot-bubble hidden">
+      <i class="fa-solid fa-comment-dots"></i>
+      <span id="mascot-bubble-text">歡迎來到臺北101！試著把我拖到塔旁邊打卡吧！</span>
+    </div>
+    <img
+      id="mascot-img"
+      src="image/LiyuChillGuy.svg"
+      onerror="this.onerror=null;this.src='https://gongminshenliyuchiutiger.github.io/__public-useful__/image/LiyuChill.svg';"
+      alt="快樂鯉魚秋老虎吉祥物"
+      draggable="false"
+    />
+  </div>
+
+  <!-- 頁面下方低調極簡頁尾：上方為 FB 粉絲專頁 ICON 快樂鯉魚秋老虎，下方為版權宣告 -->
+  <footer class="site-footer">
+    <div class="footer-social">
+      <a
+        href="https://www.facebook.com/happyliyuchilltiger/"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="fb-link"
+        aria-label="前往快樂鯉魚秋老虎 Facebook 粉絲專頁"
+      >
+        <i class="fa-brands fa-facebook"></i>
+        <span>快樂鯉魚秋老虎</span>
+      </a>
+    </div>
+    <div class="footer-copyright">
+      Copyright &copy; Liyuchiutiger Gongminshen
+    </div>
+  </footer>
+
+  <!-- 主程式模組 -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
